@@ -14,6 +14,10 @@ for(const file of publicFiles){
   const source = path.join(root, (nebula || ["store-debug","store-jag-one","store-las-vegas"].includes(process.env.VERTEX_STORE_ID)) && file === "machines.html" ? "nebula-machines.html" : file);
   if(!fs.existsSync(source)) throw new Error(`Missing public file: ${file}`);
   let html = fs.readFileSync(source, "utf8");
+  if(file === "machines.html"){
+    const brand={'store-jag-one':'VERTEX','store-las-vegas':'ロスベガス'}[process.env.VERTEX_STORE_ID];
+    if(brand)html=html.replace('NEBULA | NOVA 台選び',brand+' | 台選び').replace('NEBULA<small>',brand+'<small>').replace('NEBULA / NOVA',brand).replace('NEBULAのNOVA台選び。','店舗の台選び。');
+  }
   if(file === "play.html") html = entry.renderPlayEntry(html, process.env.VERTEX_STORE_ID);
   if(nebula){
     html = html.replaceAll("VERTEX", "NEBULA");

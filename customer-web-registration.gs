@@ -4,7 +4,7 @@ function webRegistrationRequest_(method,body){
  if(origin!=='https://vertex-debug.vercel.app'||!secret||secret.length<32)throw new Error('顧客登録の接続設定を確認してください');
  const response=UrlFetchApp.fetch(origin+'/api/customers/web-registrations',{method:method,contentType:'application/json',headers:{'X-Customer-Sync-Secret':secret},...(body?{payload:JSON.stringify(body)}:{}),muteHttpExceptions:true});
  const data=JSON.parse(response.getContentText());
- if(response.getResponseCode()!==200||!data.ok)throw new Error('顧客登録DBとの同期に失敗しました');
+ if(response.getResponseCode()!==200||!data.ok)throw new Error('顧客登録DBとの同期に失敗しました（HTTP '+response.getResponseCode()+'）：'+(data.error||''));
  return data;
 }
 function syncWebRegistrations(){

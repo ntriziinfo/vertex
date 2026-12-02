@@ -44,7 +44,7 @@ test('store-specific builds use Nebula customer entry without changing existing 
       }else{
         for(const file of files.slice(0,4)){
           const source=fs.readFileSync(path.join(temp,file==='machines.html'?'nebula-machines.html':file),'utf8');
-          assert.equal(read(file),file==='play.html'?entry.renderPlayEntry(source,store):source);
+          if(file==='machines.html'){assert.match(read(file),/href="\/register.html"/);assert.match(read(file),/class="register-banner"/);}else assert.equal(read(file),file==='play.html'?entry.renderPlayEntry(source,store):source);
         }
       }
       if(['store-debug','store-las-vegas','store-jag-one'].includes(store)){

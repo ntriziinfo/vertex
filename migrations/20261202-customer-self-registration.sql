@@ -23,8 +23,8 @@ create function vertex_debug.customer_reserve_sheet_ids(p_ids jsonb) returns jso
 begin
  if jsonb_typeof(p_ids)<>'array' or jsonb_array_length(p_ids)>10000 then raise exception 'invalid ids'; end if;
  lock table customer_sheet_reserved_ids in exclusive mode;
- delete from customer_sheet_reserved_ids;
- insert into customer_sheet_reserved_ids select distinct lower(trim(value)) from jsonb_array_elements_text(p_ids) where lower(trim(value)) ~ '^[-_a-z0-9]{3,32}$';
+ delete from customer_sheet_reserved_ids where user_id not in (select lower(trim(value)) from jsonb_array_elements_text(p_ids));
+ insert into customer_sheet_reserved_ids select distinct lower(trim(value)) from jsonb_array_elements_text(p_ids) where lower(trim(value)) ~ '^[-_a-z0-9]{3,32}$' on conflict do nothing;
  return jsonb_build_object('ok',true);
 end $$;
 revoke all on function vertex_debug.customer_reserve_sheet_ids(jsonb) from public,anon,authenticated;grant execute on function vertex_debug.customer_reserve_sheet_ids(jsonb) to service_role;

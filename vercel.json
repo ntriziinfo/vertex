@@ -4,14 +4,19 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    {"source":"/api/settlement-retry","destination":"/api/settlement-retry"},
+    {
+      "source": "/api/settlement-retry",
+      "destination": "/api/settlement-retry"
+    },
     {
       "source": "/api/(.*)",
       "destination": "/api/gateway?path=$1"
     }
   ],
   "functions": {
-    "api/settlement-retry.mjs":{"maxDuration":300},
+    "api/settlement-retry.mjs": {
+      "maxDuration": 300
+    },
     "api/gateway.mjs": {
       "maxDuration": 30,
       "includeFiles": "play.html"
@@ -20,7 +25,12 @@
       "maxDuration": 10
     }
   },
-  "crons":[{"path":"/api/settlement-retry","schedule":"5 18 * * *"}],
+  "crons": [
+    {
+      "path": "/api/settlement-retry",
+      "schedule": "5 18 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -75,6 +85,19 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        }
+      ]
+    },
+    {
+      "source": "/register.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }
