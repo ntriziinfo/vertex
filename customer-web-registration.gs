@@ -15,6 +15,7 @@ function syncWebRegistrations(){
   webRegistrationRequest_('post',{reserveIds:rows.map(r=>r[0].trim().toLowerCase()).filter(Boolean)});
   const data=webRegistrationRequest_('get'),acked=[];
   for(const item of data.registrations){
+   if(!Object.prototype.hasOwnProperty.call(item,'password'))throw new Error('パスワード転記データが不足しています。同期を再試行してください');
    const matches=rows.map((r,i)=>({r:r,row:i+5})).filter(x=>x.r[0].trim().toLowerCase()===item.userId);
    if(matches.length){
     if(matches.length!==1||matches[0].r[5]!==item.userId)throw new Error('Web登録IDと未登録の行が重複しています。確認してください');

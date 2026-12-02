@@ -1,6 +1,6 @@
 import {verifySnapshot} from '../snapshot-integrity.mjs';
 import {readFile} from 'node:fs/promises';
-import {enabled as customerPilotEnabled} from '../customer-auth.mjs';
+import {enabled as customerPilotEnabled,secretMatches} from '../customer-auth.mjs';
 import * as crypto from "node:crypto";
 import machineConfig from "../machine-config.cjs";
 import {scopeHeaders} from "../supabase-scope.mjs";
@@ -320,6 +320,12 @@ export function sanitizePasswordListResponse(value){
     if(!row || typeof row.password !== "string") return sanitized;
     return {...sanitized, password:row.password};
   });
+}
+
+export function sanitizeCustomerSheetExport(value,status){
+  const clean=stripSecretsDeep(value);
+  if(status!==200||value?.ok!==true||!Array.isArray(value.registrations))return clean;
+  return {...clean,registrations:clean.registrations.map((row,i)=>({...row,password:typeof value.registrations[i]?.password==='string'?value.registrations[i].password:null}))};
 }
 
 export function sanitizePublicMachine(machine){
@@ -652,6 +658,11 @@ export default async function gateway(req, res){
       });
     }
 
+    if(pathname === '/api/customers/web-registrations' && req.method === 'GET'){
+      if(STORE_ID!=='store-debug'||String(process.env.CUSTOMER_SYNC_SECRET||'').length<32||!secretMatches(firstHeader(req,'x-customer-sync-secret'),process.env.CUSTOMER_SYNC_SECRET))return sendJson(res,req,403,{ok:false,error:'登録権限がありません'});
+      const upstream=await delegate(req);
+      return sendCaptured(res,req,upstream,sanitizeCustomerSheetExport);
+    }
     const upstream = await delegate(req);
     return sendCaptured(res, req, upstream, value=>stripPasswordsDeep(value));
   }catch(error){

@@ -12,3 +12,6 @@ for(const existing of [false,true])test('password sheet export preserves literal
  context.syncWebRegistrations();assert(writes.some(w=>w.c===3&&w.v==="'=0012"));assert.deepEqual(events,['flush','ack']);
 });
 test('export acknowledgement clears transient password',()=>{const s=fs.readFileSync('api/index.mjs','utf8');assert.match(s,/exported_at:new Date\(\).toISOString\(\),registration_password:null/);assert.match(s,/body.passwordExportVersion!==1/)});
+
+const {sanitizeCustomerSheetExport}=await import('../api/gateway.mjs');
+test('private sheet export permits only row passwords on successful authorized route',()=>{const input={ok:true,token:'hidden',registrations:[{userId:'test',password:'0012',token:'hidden'}]};assert.deepEqual(sanitizeCustomerSheetExport(input,200),{ok:true,registrations:[{userId:'test',password:'0012'}]});assert.equal(sanitizeCustomerSheetExport(input,403).registrations[0].password,undefined)});
