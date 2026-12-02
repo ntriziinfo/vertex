@@ -608,7 +608,7 @@ export default async function handler(req, res){
       if(req.method==='GET'){
         const pending=await sb('customer_web_registrations?exported_at=is.null&select=user_id,created_at&order=created_at.asc&limit=100');
         const accounts=pending.length?await sb('customer_accounts?user_id=in.('+pending.map(r=>encodeURIComponent(r.user_id)).join(',')+')&select=user_id,display_name,enabled'):[];
-        const registrations=pending.flatMap(row=>{const a=accounts.find(a=>a.user_id===row.user_id);return a?[{userId:a.user_id,displayName:a.display_name,status:a.enabled?'有効':'停止',createdAt:row.created_at}]:[]});
+        const registrations=pending.flatMap(row=>{const a=accounts.find(a=>a.user_id===row.user_id);return a?[{userId:a.user_id,displayName:a.display_name,status:a.enabled?'有効':'保留',createdAt:row.created_at}]:[]});
         return json(res,200,{ok:true,registrations});
       }
       if(req.method==='POST'){
