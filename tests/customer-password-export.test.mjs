@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 for(const existing of [false,true])test('password sheet export preserves literal text and acknowledges after flush: '+existing,()=>{
  const events=[],writes=[],rows=existing?[['testuser','','保留','Web登録済み','','testuser']]:[['','','','','','']];
- const range=(r,c)=>({getDisplayValues:()=>rows,setValue:v=>{writes.push({r,c,v});return range(r,c)},setNumberFormat:f=>{assert.equal(f,'@');return range(r,c)},setValues:v=>{writes.push({r,c,v});return range(r,c)}});
+ const range=(r,c)=>({getDisplayValues:()=>rows,setValue:v=>{writes.push({r,c,v});return range(r,c)},setNumberFormat:()=>{throw Error('typed columns prohibit number formats')},setValues:v=>{writes.push({r,c,v});return range(r,c)}});
  const sheet={getLastRow:()=>5,getMaxRows:()=>100,getRange:range};
  const context=vm.createContext({LockService:{getDocumentLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{getActiveSpreadsheet:()=>({getSheetByName:()=>sheet}),flush:()=>events.push('flush')},customerIdColumn_:()=>2});
  vm.runInContext(fs.readFileSync('customer-web-registration.gs','utf8'),context);

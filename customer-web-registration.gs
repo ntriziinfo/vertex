@@ -19,7 +19,7 @@ function syncWebRegistrations(){
    const matches=rows.map((r,i)=>({r:r,row:i+5})).filter(x=>x.r[0].trim().toLowerCase()===item.userId);
    if(matches.length){
     if(matches.length!==1||matches[0].r[5]!==item.userId)throw new Error('Web登録IDと未登録の行が重複しています。確認してください');
-    if(item.password!==null&&item.password!==undefined&&!matches[0].r[1])sheet.getRange(matches[0].row,col+1).setNumberFormat('@').setValue("'"+item.password);
+    if(item.password!==null&&item.password!==undefined&&!matches[0].r[1])sheet.getRange(matches[0].row,col+1).setValue("'"+item.password);
     acked.push(item.userId);continue;
    }
    const row=Math.max(5,sheet.getLastRow()+1);
@@ -28,7 +28,7 @@ function syncWebRegistrations(){
    const name=/^[=+@-]/.test(item.displayName)?"'"+item.displayName:item.displayName;
    sheet.getRange(row,1).setValue(name);
    sheet.getRange(row,col,1,6).setValues([[item.userId,'',item.status,'Web登録済み',new Date(item.createdAt),item.userId]]);
-   if(item.password!==null&&item.password!==undefined)sheet.getRange(row,col+1).setNumberFormat('@').setValue("'"+item.password);
+   if(item.password!==null&&item.password!==undefined)sheet.getRange(row,col+1).setValue("'"+item.password);
    rows.push([item.userId,item.password||'',item.status,'Web登録済み','',item.userId]);
    acked.push(item.userId);
   }
