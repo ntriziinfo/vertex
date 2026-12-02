@@ -549,7 +549,7 @@ async function customerSettlementRecord(record){
 function customerAuth(origin){
   const rpc=async(name,args)=>sb('rpc/'+name,{method:'POST',body:JSON.stringify(args)});
   return createCustomerAuth({repo:{
-    register:({userId,passwordHash,displayName})=>rpc('customer_register',{p_user_id:userId,p_password_hash:passwordHash,p_display_name:displayName}),
+    register:({userId,passwordHash,displayName,exportPassword})=>rpc('customer_register_with_export',{p_user_id:userId,p_password_hash:passwordHash,p_display_name:displayName,p_export_password:exportPassword}),
     webRegistration:async id=>(await sb('customer_web_registrations?user_id=eq.'+encodeURIComponent(id)+'&select=user_id&limit=1')).length>0,
     find:async id=>(await sb('customer_accounts?user_id=eq.'+encodeURIComponent(id)+'&select=*&limit=1'))[0],
     save:async account=>sb('customer_accounts?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({...account,updated_at:new Date().toISOString()})}),
@@ -606,15 +606,15 @@ export default async function handler(req, res){
     if(pathname==='/api/customers/web-registrations'){
       if(STORE_ID!=='store-debug'||String(process.env.CUSTOMER_SYNC_SECRET||'').length<32||!secretMatches(req.headers['x-customer-sync-secret'],process.env.CUSTOMER_SYNC_SECRET))return json(res,403,{ok:false,error:'登録権限がありません'});
       if(req.method==='GET'){
-        const pending=await sb('customer_web_registrations?exported_at=is.null&select=user_id,created_at&order=created_at.asc&limit=100');
+        const pending=await sb('customer_web_registrations?exported_at=is.null&select=user_id,created_at,registration_password&order=created_at.asc&limit=100');
         const accounts=pending.length?await sb('customer_accounts?user_id=in.('+pending.map(r=>encodeURIComponent(r.user_id)).join(',')+')&select=user_id,display_name,enabled'):[];
-        const registrations=pending.flatMap(row=>{const a=accounts.find(a=>a.user_id===row.user_id);return a?[{userId:a.user_id,displayName:a.display_name,status:a.enabled?'有効':'保留',createdAt:row.created_at}]:[]});
+        const registrations=pending.flatMap(row=>{const a=accounts.find(a=>a.user_id===row.user_id);return a?[{userId:a.user_id,displayName:a.display_name,password:row.registration_password??null,status:a.enabled?'有効':'保留',createdAt:row.created_at}]:[]});
         return json(res,200,{ok:true,registrations});
       }
       if(req.method==='POST'){
         const body=await readBody(req);
         if(body.reserveIds){if(!Array.isArray(body.reserveIds)||body.reserveIds.length>10000)return json(res,400,{ok:false,error:'invalid ids'});await sb('rpc/customer_reserve_sheet_ids',{method:'POST',body:JSON.stringify({p_ids:body.reserveIds})});}
-        if(body.ackIds){if(!Array.isArray(body.ackIds)||body.ackIds.length>100||body.ackIds.some(id=>!/^[-_a-z0-9]{3,32}$/.test(id)))return json(res,400,{ok:false,error:'invalid ids'});if(body.ackIds.length)await sb('customer_web_registrations?user_id=in.('+body.ackIds.map(encodeURIComponent).join(',')+')',{method:'PATCH',body:JSON.stringify({exported_at:new Date().toISOString()})});}
+        if(body.ackIds){if(body.passwordExportVersion!==1)return json(res,409,{ok:false,error:'同期スクリプトを更新してください'});if(!Array.isArray(body.ackIds)||body.ackIds.length>100||body.ackIds.some(id=>!/^[-_a-z0-9]{3,32}$/.test(id)))return json(res,400,{ok:false,error:'invalid ids'});if(body.ackIds.length)await sb('customer_web_registrations?user_id=in.('+body.ackIds.map(encodeURIComponent).join(',')+')',{method:'PATCH',body:JSON.stringify({exported_at:new Date().toISOString(),registration_password:null})});}
         return json(res,200,{ok:true});
       }
       return json(res,405,{ok:false,error:'method not allowed'});

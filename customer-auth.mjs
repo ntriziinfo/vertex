@@ -37,7 +37,7 @@ export function createCustomerAuth({env=process.env,repo}){
       if(!await repo.consume(key,10))throw fail(429,'登録の試行回数が多いため、15分後に再度お試しください');
       const id=userId(body.userId),pass=password(body.password),name=typeof body.displayName==='string'?body.displayName.trim():'';
       if(!name||name.length>100||/[\u0000-\u001f\u007f]/.test(name))throw fail(400,'名前を1〜100文字で入力してください');
-      const result=await repo.register({userId:id,passwordHash:await hashPassword(pass),displayName:name});
+      const result=await repo.register({userId:id,passwordHash:await hashPassword(pass),displayName:name,exportPassword:pass});
       if(!result?.ok)throw fail(result?.error==='duplicate'?409:400,result?.error==='duplicate'?'このユーザーIDは登録済みです。別のIDを入力してください。':'登録内容を確認してください');
       return {ok:true,userId:id};
     },

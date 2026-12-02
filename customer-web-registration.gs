@@ -1,4 +1,4 @@
-// Web registrations are exported without plaintext passwords.
+// Passwords are exported only to the private customer sheet and cleared from the export queue after acknowledgement.
 function webRegistrationRequest_(method,body){
  const p=PropertiesService.getScriptProperties(),origin=p.getProperty('CUSTOMER_API_ORIGIN'),secret=p.getProperty('CUSTOMER_SYNC_SECRET');
  if(origin!=='https://vertex-debug.vercel.app'||!secret||secret.length<32)throw new Error('顧客登録の接続設定を確認してください');
@@ -18,6 +18,7 @@ function syncWebRegistrations(){
    const matches=rows.map((r,i)=>({r:r,row:i+5})).filter(x=>x.r[0].trim().toLowerCase()===item.userId);
    if(matches.length){
     if(matches.length!==1||matches[0].r[5]!==item.userId)throw new Error('Web登録IDと未登録の行が重複しています。確認してください');
+    if(item.password!==null&&item.password!==undefined&&!matches[0].r[1])sheet.getRange(matches[0].row,col+1).setNumberFormat('@').setValue("'"+item.password);
     acked.push(item.userId);continue;
    }
    const row=Math.max(5,sheet.getLastRow()+1);
@@ -26,11 +27,12 @@ function syncWebRegistrations(){
    const name=/^[=+@-]/.test(item.displayName)?"'"+item.displayName:item.displayName;
    sheet.getRange(row,1).setValue(name);
    sheet.getRange(row,col,1,6).setValues([[item.userId,'',item.status,'Web登録済み',new Date(item.createdAt),item.userId]]);
-   rows.push([item.userId,'',item.status,'Web登録済み','',item.userId]);
+   if(item.password!==null&&item.password!==undefined)sheet.getRange(row,col+1).setNumberFormat('@').setValue("'"+item.password);
+   rows.push([item.userId,item.password||'',item.status,'Web登録済み','',item.userId]);
    acked.push(item.userId);
   }
   SpreadsheetApp.flush();
-  if(acked.length)webRegistrationRequest_('post',{ackIds:acked});
+  if(acked.length)webRegistrationRequest_('post',{ackIds:acked,passwordExportVersion:1});
  }finally{lock.releaseLock();}
 }
 function webRegistrationSheetEdited(e){
