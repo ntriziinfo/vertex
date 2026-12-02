@@ -153,7 +153,7 @@ async function start(){
   if(!password){ $('error').textContent = 'パスワードを入力してください'; finishStartAttempt(); $('startBtn').textContent = 'この台で開始'; return; }
   try{
   let superSpeedAllowed;
-  if(customerLogin){
+  if(customerLogin&&entryUsesNovaOptions){
     const check=await fetch('/api/sessions/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,userId:$('userId').value.trim(),requestedMachineId:entryMachineId,checkSpeedOnly:true}),signal:AbortSignal.timeout(12000)});
     const rights=await check.json();if(!check.ok||!rights.ok)throw new Error(rights.error||'認証できませんでした');
     superSpeedAllowed=rights.superSpeedAllowed===true?false:await chooseCustomerSpeed();

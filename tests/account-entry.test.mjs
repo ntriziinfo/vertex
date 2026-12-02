@@ -88,3 +88,7 @@ test('other store floors never advertise NOVA selectable rates',()=>{
  for(const storeId of ['store-las-vegas','store-jag-one'])assert.equal(c.rateMarkup({storeId}),'');
  assert.match(c.rateMarkup({storeId:'store-debug'}),/レート選択可/);
 });
+
+test('paid speed dialog is restricted to NOVA entry options',()=>{
+ assert.match(source,/if\(customerLogin&&entryUsesNovaOptions\)\{\s*const check=await fetch/);
+});
