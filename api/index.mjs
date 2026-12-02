@@ -678,7 +678,7 @@ export default async function handler(req, res){
       // Only legacy machines without a checkpoint need a one-time reconstruction.
       await Promise.all(machines.map(hydrateMachineTotal));
       const rows=machines.map(machine=>publicMachine(machine, machineTotalFor(machine, []), pools.get(machine.poolId) || null));
-      return json(res, 200, adminView&&customerLoginEnabled()?await customerPlayerNames(rows,sb):rows);
+      return json(res, 200, customerLoginEnabled()?await customerPlayerNames(rows,sb):rows);
     }
     if(pathname === "/api/admin/issue-password" && req.method === "POST"){
       if(!adminOk(req)) return json(res, 401, {ok:false, error:"admin password required"});

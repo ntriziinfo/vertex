@@ -340,7 +340,7 @@ export function sanitizePublicMachine(machine){
     online:!!source.online,
     locked:!!source.locked,
     currentSessionId:source.locked ? "active" : "",
-    currentPlayerName:source.locked ? "利用中" : "",
+    currentPlayerName:source.locked ? (String(source.registeredPlayerName||'').trim()||"利用中") : "",
     updatedAt:Number(source.updatedAt || 0),
     jackpotPool:source.jackpotPool || null,
     pointRate:source.pointRate||2000,
