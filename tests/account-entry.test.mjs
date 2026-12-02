@@ -81,3 +81,10 @@ for(const [storeId,machineId] of [['store-jag-one','rising-01'],['store-las-vega
  assert.equal(context.brandingReady,true);assert.equal(context.$('startBtn').disabled,false);
  assert.equal(context.$('pointRateField').hidden,true);assert.equal(context.entryUsesNovaOptions,false);
 });
+
+test('other store floors never advertise NOVA selectable rates',()=>{
+ const html=fs.readFileSync(new URL('../machines.html',import.meta.url),'utf8'),c=vm.createContext({});
+ vm.runInContext(html.match(/function rateMarkup[^\n]*/)[0],c);
+ for(const storeId of ['store-las-vegas','store-jag-one'])assert.equal(c.rateMarkup({storeId}),'');
+ assert.match(c.rateMarkup({storeId:'store-debug'}),/レート選択可/);
+});
