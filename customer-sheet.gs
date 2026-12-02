@@ -53,7 +53,7 @@ function registerCustomerRow_(sheet,row,options){
   if(ids.filter(x=>x===id).length!==1)throw new Error('ユーザーIDが重複しています');
   const p=PropertiesService.getScriptProperties(),origin=p.getProperty('CUSTOMER_API_ORIGIN')||'',secret=p.getProperty('CUSTOMER_SYNC_SECRET')||'';
   if(origin!=='https://vertex-debug.vercel.app'||secret.length<32)throw new Error('接続先が未設定です');
-  const response=UrlFetchApp.fetch(origin+'/api/customers/sync',{method:'post',contentType:'application/json',headers:{'X-Customer-Sync-Secret':secret},payload:JSON.stringify({userId:id,password:v[1],status:v[2],displayName:sheet.getRange(row,1).getDisplayValue().trim()}),muteHttpExceptions:true});
+  const response=UrlFetchApp.fetch(origin+'/api/customers/sync',{method:'post',contentType:'application/json',headers:{'X-Customer-Sync-Secret':secret},payload:JSON.stringify({userId:id,password:v[1],status:v[2],registeredUserId:v[5],displayName:sheet.getRange(row,1).getDisplayValue().trim()}),muteHttpExceptions:true});
   const data=JSON.parse(response.getContentText());
   if(response.getResponseCode()!==200||!data.ok)throw new Error(data.error||'登録できませんでした');
   // Keep the operator-entered password visible in the private customer sheet.

@@ -29,7 +29,7 @@ test('store-specific builds use Nebula customer entry without changing existing 
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'nebula-build-'));
   try{
     fs.mkdirSync(path.join(temp,'scripts'));
-    const files=['index.html','admin.html','machines.html','play.html','monitor.html','nebula-machines.html','slump-graph.js',"nova-data-counter.js","nova-data-counter.css","machine-data.js","list-performance.js",'play-entry.cjs','scripts/build-static.mjs'];
+    const files=['index.html','admin.html','machines.html','play.html','monitor.html','nebula-machines.html','slump-graph.js',"nova-data-counter.js","nova-data-counter.css","machine-data.js","list-performance.js",'play-entry.cjs','register.html','scripts/build-static.mjs'];
     for(const file of files)fs.copyFileSync(new URL('../'+file,import.meta.url),path.join(temp,file));
     for(const [store,theme] of [['store-nebula',''],['store-jag-one',''],['store-las-vegas',''],['store-debug',''],['store-debug','nebula']]){
       const built=spawnSync(process.execPath,['scripts/build-static.mjs'],{cwd:temp,encoding:'utf8',env:{...process.env,VERTEX_STORE_ID:store,VERTEX_CUSTOMER_THEME:theme}});
@@ -43,7 +43,7 @@ test('store-specific builds use Nebula customer entry without changing existing 
         if(store==='store-debug')assert.match(read('admin.html'),/url=https:\/\/vertex-debug.vercel.app\/admin.html/);
       }else{
         for(const file of files.slice(0,4)){
-          const source=fs.readFileSync(path.join(temp,file),'utf8');
+          const source=fs.readFileSync(path.join(temp,file==='machines.html'?'nebula-machines.html':file),'utf8');
           assert.equal(read(file),file==='play.html'?entry.renderPlayEntry(source,store):source);
         }
       }

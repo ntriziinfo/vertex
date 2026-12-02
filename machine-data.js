@@ -2,8 +2,13 @@
 globalThis.NovaStoreData=(()=>{
   let graphView='line';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function markup(machine,{showRates=false}={}){
-    if(machine.machineType!=='nova')return '';
+  function markup(machine,{showRates=false,showGeneric=false}={}){
+    if(machine.machineType!=='nova'){
+      if(!showGeneric||!['rising','jackspot'].includes(machine.machineType))return '';
+      const s=machine.machineTotalStats||{},g=Number(s.totalSpins)||0,b=Number(s.bigCount)||0,r=Number(s.midCount)||0;
+      const n=v=>(Number(v)||0).toLocaleString('ja-JP');
+      return `<section class="novaStoreData" aria-label="筐体の遊技データ"><div class="novaDataHead"><div class="novaDataNumber"><span>総ゲーム数</span><b>${n(g)}</b></div><div class="novaDataHits"><div><span>BIG</span><b>${n(b)}</b><small class="novaHitRate">${b&&g?'1/'+(g/b).toFixed(1):'—'}</small></div><div><span>REG</span><b>${n(r)}</b><small class="novaHitRate">${r&&g?'1/'+(g/r).toFixed(1):'—'}</small></div></div></div></section>`;
+    }
     const stats=machine.machineTotalStats||{};
     const rate=(hits,partial=false)=>!partial&&stats.totalSpins>0&&hits>0?'1/'+(stats.totalSpins/hits).toFixed(1):'—';
     return `<section class="novaStoreData${showRates?' withRates':''}" data-machine-counter="${esc(machine.machineId)}" aria-label="筐体の遊技データ">

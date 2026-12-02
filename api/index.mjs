@@ -4,7 +4,7 @@ import {scenarioCommand} from '../debug-scenario.mjs';
 import {deliver,createDeliveryWorker} from '../settlement-delivery.mjs';
 import {verifySnapshot} from '../snapshot-integrity.mjs';
 import machineResume from "../machine-resume.cjs";
-import {enabled as customerLoginEnabled,createCustomerAuth,customerMachine} from '../customer-auth.mjs';
+import {enabled as customerLoginEnabled,createCustomerAuth,customerMachine,secretMatches} from '../customer-auth.mjs';
 import * as https from "node:https";
 import * as crypto from "node:crypto";
 import machineTotals from "../machine-totals.cjs";
@@ -549,6 +549,8 @@ async function customerSettlementRecord(record){
 function customerAuth(origin){
   const rpc=async(name,args)=>sb('rpc/'+name,{method:'POST',body:JSON.stringify(args)});
   return createCustomerAuth({repo:{
+    register:({userId,passwordHash,displayName})=>rpc('customer_register',{p_user_id:userId,p_password_hash:passwordHash,p_display_name:displayName}),
+    webRegistration:async id=>(await sb('customer_web_registrations?user_id=eq.'+encodeURIComponent(id)+'&select=user_id&limit=1')).length>0,
     find:async id=>(await sb('customer_accounts?user_id=eq.'+encodeURIComponent(id)+'&select=*&limit=1'))[0],
     save:async account=>sb('customer_accounts?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({...account,updated_at:new Date().toISOString()})}),
     consume:(key,limit)=>rpc('customer_login_attempt',{p_key:key,p_limit:limit}),
@@ -599,6 +601,23 @@ export default async function handler(req, res){
     const origin = forwardedProtocol + "://" + req.headers.host;
     if(pathname==='/api/admin/customer-pilot/register'&&req.method==='POST'){
       return json(res,409,{ok:false,error:'アカウントの登録・更新は顧客管理スプレッドシートから行ってください'});
+    }
+    if(pathname==='/api/customers/register'&&req.method==='POST')return json(res,200,await customerAuth(origin).register(await readBody(req),String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0]));
+    if(pathname==='/api/customers/web-registrations'){
+      if(STORE_ID!=='store-debug'||String(process.env.CUSTOMER_SYNC_SECRET||'').length<32||!secretMatches(req.headers['x-customer-sync-secret'],process.env.CUSTOMER_SYNC_SECRET))return json(res,403,{ok:false,error:'登録権限がありません'});
+      if(req.method==='GET'){
+        const pending=await sb('customer_web_registrations?exported_at=is.null&select=user_id,created_at&order=created_at.asc&limit=100');
+        const accounts=pending.length?await sb('customer_accounts?user_id=in.('+pending.map(r=>encodeURIComponent(r.user_id)).join(',')+')&select=user_id,display_name,enabled'):[];
+        const registrations=pending.flatMap(row=>{const a=accounts.find(a=>a.user_id===row.user_id);return a?[{userId:a.user_id,displayName:a.display_name,status:a.enabled?'有効':'停止',createdAt:row.created_at}]:[]});
+        return json(res,200,{ok:true,registrations});
+      }
+      if(req.method==='POST'){
+        const body=await readBody(req);
+        if(body.reserveIds){if(!Array.isArray(body.reserveIds)||body.reserveIds.length>10000)return json(res,400,{ok:false,error:'invalid ids'});await sb('rpc/customer_reserve_sheet_ids',{method:'POST',body:JSON.stringify({p_ids:body.reserveIds})});}
+        if(body.ackIds){if(!Array.isArray(body.ackIds)||body.ackIds.length>100||body.ackIds.some(id=>!/^[-_a-z0-9]{3,32}$/.test(id)))return json(res,400,{ok:false,error:'invalid ids'});if(body.ackIds.length)await sb('customer_web_registrations?user_id=in.('+body.ackIds.map(encodeURIComponent).join(',')+')',{method:'PATCH',body:JSON.stringify({exported_at:new Date().toISOString()})});}
+        return json(res,200,{ok:true});
+      }
+      return json(res,405,{ok:false,error:'method not allowed'});
     }
     if(pathname==='/api/customers/sync'&&req.method==='POST')return json(res,200,await customerAuth(origin).sync(await readBody(req),req.headers['x-customer-sync-secret']));
     if(customerLoginEnabled()&&pathname==='/api/admin/issue-password')return json(res,409,{ok:false,error:'この店舗は顧客IDで入場します'});

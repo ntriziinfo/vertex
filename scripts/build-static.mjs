@@ -4,14 +4,14 @@ import entry from "../play-entry.cjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const output = path.join(root, "dist");
-const publicFiles = ["index.html", "admin.html", "machines.html", "play.html", "monitor.html", "slump-graph.js","nova-data-counter.js","nova-data-counter.css","machine-data.js","list-performance.js"];
+const publicFiles = ["index.html", "admin.html", "machines.html", "play.html", "register.html", "monitor.html", "slump-graph.js","nova-data-counter.js","nova-data-counter.css","machine-data.js","list-performance.js"];
 
 fs.rmSync(output, {recursive:true, force:true});
 fs.mkdirSync(output, {recursive:true});
 for(const file of publicFiles){
   // Customer branding is independent of the store whose seats it manages.
   const nebula = process.env.VERTEX_STORE_ID === "store-nebula" || process.env.VERTEX_CUSTOMER_THEME === "nebula";
-  const source = path.join(root, nebula && file === "machines.html" ? "nebula-machines.html" : file);
+  const source = path.join(root, (nebula || ["store-debug","store-jag-one","store-las-vegas"].includes(process.env.VERTEX_STORE_ID)) && file === "machines.html" ? "nebula-machines.html" : file);
   if(!fs.existsSync(source)) throw new Error(`Missing public file: ${file}`);
   let html = fs.readFileSync(source, "utf8");
   if(file === "play.html") html = entry.renderPlayEntry(html, process.env.VERTEX_STORE_ID);

@@ -31,6 +31,16 @@ export function secretMatches(a,b){const x=createHash('sha256').update(String(a|
 export function createCustomerAuth({env=process.env,repo}){
   function check(){if(!enabled(env))throw fail(404,'not found');}
   return {
+    async register(body,ip='unknown'){
+      check();if(env.CUSTOMER_SELF_REGISTER!=='1')throw fail(404,'新規登録は準備中です');
+      const key=createHash('sha256').update('register-ip:'+ip).digest('hex');
+      if(!await repo.consume(key,10))throw fail(429,'登録の試行回数が多いため、15分後に再度お試しください');
+      const id=userId(body.userId),pass=password(body.password),name=typeof body.displayName==='string'?body.displayName.trim():'';
+      if(!name||name.length>100||/[\u0000-\u001f\u007f]/.test(name))throw fail(400,'名前を1〜100文字で入力してください');
+      const result=await repo.register({userId:id,passwordHash:await hashPassword(pass),displayName:name});
+      if(!result?.ok)throw fail(result?.error==='duplicate'?409:400,result?.error==='duplicate'?'このユーザーIDは登録済みです。別のIDを入力してください。':'登録内容を確認してください');
+      return {ok:true,userId:id};
+    },
     async sync(body,secret){
       check();
       if(!secretMatches(secret,env.CUSTOMER_SYNC_SECRET)||String(env.CUSTOMER_SYNC_SECRET||'').length<32)throw fail(403,'登録権限がありません');
@@ -38,6 +48,7 @@ export function createCustomerAuth({env=process.env,repo}){
       const id=userId(body.userId);
       if(!['有効','停止'].includes(body.status))throw fail(400,'状態は有効または停止にしてください');
       const existing=await repo.find(id);
+      if(existing&&await repo.webRegistration?.(id)&&body.registeredUserId!==id)throw fail(409,'このIDはWeb登録済みです。登録済みの行から更新してください');
       if(!existing&&!body.password)throw fail(400,'初回登録にはパスワードが必要です');
       const hash=body.password?await hashPassword(body.password):existing.password_hash;
       const displayName=body.displayName===undefined?String(existing?.display_name||''):String(body.displayName||'').trim();
