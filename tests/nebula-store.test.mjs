@@ -47,7 +47,7 @@ test('store-specific builds use Nebula customer entry without changing existing 
           assert.equal(read(file),file==='play.html'?entry.renderPlayEntry(source,store):source);
         }
       }
-      if(store==='store-debug'){
+      if(['store-debug','store-las-vegas','store-jag-one'].includes(store)){
         assert.match(read('play.html'),/id="userId"/);
         assert.match(read('play.html'),/id="password" type="password" maxlength="128"/);
         assert.doesNotMatch(read('play.html'),/管理画面で発行された|one-time-code/);

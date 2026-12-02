@@ -534,11 +534,11 @@ function resultPayload(session, machine, body){
   const settings = snapshot.settings || {};
   const delta = sessionDelta(session, snapshot);
   const endedAtMs = ms();
-  return {type:"slot-session-ended", storeId:STORE_ID, storeName:STORE_NAME, endedAt:new Date(endedAtMs).toISOString(), endedAtMs, machineId:machine.machineId, machineName:machine.displayName || machineLabel(machine.machineId), machineType:machine.machineType || "generic", playerName:session.playerName || body.playerName || "", ...machineResume.creditFields(machine,session,delta.playerProfit), sessionId:session.sessionId, resetSerial:Number(session.resetSerialAtStart ?? machine.resetSerial) || 0, setting:settings.setting || machine.assignedSetting || "", totalSpins:stats.totalSpins || 0, bigCount:stats.bigCount || 0, regCount:stats.midCount || 0, grapeCount:stats.grapeCount || 0, totalFee:stats.totalFee || 0, totalPaid:stats.totalPaid || 0, profit:Number(stats.profit ?? ((stats.totalPaid || 0) - (stats.totalFee || 0))) || 0, playerSpins:delta.playerSpins, playerBigCount:delta.playerBigCount, playerRegCount:delta.playerRegCount, playerGrapeCount:delta.playerGrapeCount, playerTotalFee:delta.playerTotalFee, playerTotalPaid:delta.playerTotalPaid, playerProfit:delta.playerProfit, pointRate:pointRate.settlementRate(session),playerProfitYen:delta.playerProfit*pointRate.settlementRate(session),billingBasis:"playerProfit", playerBaselineSource:delta.baselineSource, startStats:delta.startStats, currentResultText:snapshot.state ? snapshot.state.resultText || "" : "", stats, settings, normalState:snapshot.normalState || {}, session:snapshot.session || {}};
+  return {type:"slot-session-ended", storeId:STORE_ID, storeName:STORE_NAME, endedAt:new Date(endedAtMs).toISOString(), endedAtMs, machineId:machine.machineId, machineName:machine.displayName || machineLabel(machine.machineId), machineType:machine.machineType || "generic", playerName:session.playerName || body.playerName || "", ...machineResume.creditFields(machine,session,delta.playerProfit), sessionId:session.sessionId, resetSerial:Number(session.resetSerialAtStart ?? machine.resetSerial) || 0, setting:settings.setting || machine.assignedSetting || "", totalSpins:stats.totalSpins || 0, bigCount:stats.bigCount || 0, regCount:stats.midCount || 0, grapeCount:stats.grapeCount || 0, totalFee:stats.totalFee || 0, totalPaid:stats.totalPaid || 0, profit:Number(stats.profit ?? ((stats.totalPaid || 0) - (stats.totalFee || 0))) || 0, playerSpins:delta.playerSpins, playerBigCount:delta.playerBigCount, playerRegCount:delta.playerRegCount, playerGrapeCount:delta.playerGrapeCount, playerTotalFee:delta.playerTotalFee, playerTotalPaid:delta.playerTotalPaid, playerProfit:delta.playerProfit, ...(STORE_ID==='store-debug'?{pointRate:pointRate.settlementRate(session),playerProfitYen:delta.playerProfit*pointRate.settlementRate(session)}:{}),billingBasis:"playerProfit", playerBaselineSource:delta.baselineSource, startStats:delta.startStats, currentResultText:snapshot.state ? snapshot.state.resultText || "" : "", stats, settings, normalState:snapshot.normalState || {}, session:snapshot.session || {}};
 }
 
 async function customerSettlementRecord(record){
-  if(!customerLoginEnabled()||record.storeId!=='store-debug')return record;
+  if(!customerLoginEnabled()||record.storeId!==STORE_ID)return record;
   const links=await sb('customer_sessions?session_id=eq.'+encodeURIComponent(record.sessionId)+'&select=user_id&limit=1');
   if(!links[0]?.user_id)return record;
   const id=links[0].user_id;
@@ -557,11 +557,16 @@ function customerAuth(origin){
       const rows=await sb('customer_speed_days?user_id=eq.'+encodeURIComponent(userId)+'&business_date=eq.'+day+'&select=user_id&limit=1');return rows.length>0;
     },
     async claim({userId,machineId,passwordHash,superSpeedAllowed,pointRate:chosenRate}){
+      if(STORE_ID!=='store-debug'){
+        const definition=machineDefinition(machineId);
+        if(!definition)throw Object.assign(new Error('この台は利用できません'),{statusCode:400});
+        await sb('machine_states?on_conflict=machine_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({machine_id:machineId,store_id:STORE_ID,display_name:definition.displayName,machine_type:definition.machineType,game_url:definition.gameUrl,pool_id:definition.poolId||'',capabilities:definition.capabilities||{}})});
+      }
       const before=await hydrateMachineTotal(await getMachine(machineId));
       if(!before.gameUrl)throw Object.assign(new Error('ゲームURLが未設定です'),{statusCode:503});
       const baseline=machineDisplayBaseline(before);
-      const result=await rpc('customer_claim_rate',{
-        p_user_id:userId,p_password_hash:passwordHash,p_machine_id:machineId,p_super_speed:superSpeedAllowed,p_point_rate:chosenRate,
+      const result=await rpc(STORE_ID==='store-debug'?'customer_claim_rate':'customer_claim',{
+        p_user_id:userId,p_password_hash:passwordHash,p_machine_id:machineId,...(STORE_ID==='store-debug'?{p_super_speed:superSpeedAllowed,p_point_rate:chosenRate}:{}),
         p_session_id:makeId('sess'),p_token:crypto.randomBytes(32).toString('hex'),
         p_reset:before.resetSerial,p_snapshot:before.lastSnapshot,
         p_start_snapshot:{...before.lastSnapshot,machineDisplayBaseline:baseline,playerCreditCarry:machineResume.creditCarryFor(before,userId)},p_now:ms()
@@ -598,7 +603,8 @@ export default async function handler(req, res){
     if(pathname==='/api/customers/sync'&&req.method==='POST')return json(res,200,await customerAuth(origin).sync(await readBody(req),req.headers['x-customer-sync-secret']));
     if(customerLoginEnabled()&&pathname==='/api/admin/issue-password')return json(res,409,{ok:false,error:'この店舗は顧客IDで入場します'});
     if(customerLoginEnabled()&&pathname==='/api/sessions/start'&&req.method==='POST'){
-      return json(res,200,await customerAuth(origin).start(await readBody(req),String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0]));
+      const body=await readBody(req);
+      return json(res,200,await customerAuth(origin).start(body,String(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0]));
     }
     if(pathname === "/api/jackpot/pool" && req.method === "GET"){
       const machineId = String(req.query.machineId || "").trim();

@@ -15,7 +15,7 @@ test('sheet sync saves A-column name, preserves omitted names and permits cleari
 test('settlement resolves names through server session association without changing ID or amounts',async()=>{
  const source=fs.readFileSync('api/index.mjs','utf8');
  let enabled=true,linked=true,name='任意名';const calls=[];
- const c=vm.createContext({customerLoginEnabled:()=>enabled,sb:async path=>{
+ const c=vm.createContext({STORE_ID:"store-debug",customerLoginEnabled:()=>enabled,sb:async path=>{
   calls.push(path);return path.startsWith('customer_sessions?')?(linked?[{user_id:'user001'}]:[]):[{display_name:name}];
  }});
  vm.runInContext(source.match(/async function customerSettlementRecord\(record\)\{[^]*?\n}/)[0],c);

@@ -4,10 +4,10 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createCustomerAuth,enabled,hashPassword,verifyPassword} from '../customer-auth.mjs';
-test('pilot is debug-only and default-off; retired 13 is never added',()=>{
+test('supported-store authentication is opt-in and default-off; retired 13 is never added',()=>{
   for(const store of ['store-debug','store-las-vegas','store-jag-one'])for(const flag of ['0','1']){
     const env={...process.env,VERTEX_STORE_ID:store,CUSTOMER_LOGIN_PILOT:flag};
-    assert.equal(enabled(env),store==='store-debug'&&flag==='1');
+    assert.equal(enabled(env),flag==='1');
     const p=spawnSync(process.execPath,['-e','console.log(JSON.stringify(require("./machine-config.cjs").MACHINE_DEFINITIONS))'],{env,cwd:new URL('../',import.meta.url),encoding:'utf8'});
     assert.equal(p.status,0,p.stderr);const ms=JSON.parse(p.stdout);assert.equal(ms.some(m=>m.machineId==='nova-13'),false);
     if(store==='store-debug')assert.equal(ms.length,12);
@@ -41,5 +41,15 @@ test('customer registration remains admin-only before accessing storage',async()
  for(const path of ['admin/customer-pilot','admin/customer-pilot/register']){
   const req={method:path.startsWith('admin')?'GET':'POST',query:{path},headers:{},body:{requestedMachineId:'nova-13'}};
   const res={setHeader(){},end(body){this.body=body;}};await gateway(req,res);assert.ok([401,403,503].includes(res.statusCode));
+ }
+});
+
+test('shared accounts preserve store rules and reject cross-store cabinets',async()=>{
+ const hash=await hashPassword('testpass');
+ for(const [store,machine] of [['store-jag-one','rising-01'],['store-las-vegas','jackspot-05']]){
+  let claim;const auth=createCustomerAuth({env:{VERTEX_STORE_ID:store,CUSTOMER_LOGIN_PILOT:'1'},repo:{consume:async()=>true,find:async()=>({password_hash:hash,enabled:true}),claim:async value=>{claim=value;return {ok:true}}}});
+  await auth.start({userId:'testuser',password:'testpass',requestedMachineId:machine,pointRate:500,superSpeedAllowed:true});
+  assert.equal(claim.pointRate,undefined);assert.equal(claim.superSpeedAllowed,false);
+  await assert.rejects(auth.start({userId:'testuser',password:'testpass',requestedMachineId:'nova-01'}));
  }
 });

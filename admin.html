@@ -794,7 +794,7 @@ async function loadVertexConfig(){
     if(!res.ok || !config.storeName) return;
     useTargetAverageRtp=config.storeId==='store-debug';
     document.body.dataset.debugStore=String(config.storeId==='store-debug');
-    customerLoginEnabled=config.storeId==='store-debug'&&config.customerLoginEnabled===true;
+    customerLoginEnabled=config.customerLoginEnabled===true;
     $('passwordList').closest('section').hidden=customerLoginEnabled;
     $('customerRegistrationLink').hidden=!customerLoginEnabled;
     $('customerRegistrationLink').closest('.floorControlRow').classList.toggle('hasCustomerRegistration',customerLoginEnabled);

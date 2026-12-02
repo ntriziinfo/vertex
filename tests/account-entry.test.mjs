@@ -7,7 +7,7 @@ const source=fs.readFileSync(new URL('../play.html',import.meta.url),'utf8');
 function setup(fetch,customerLogin=true){
   const elements=new Map();
   const context=vm.createContext({
-    fetch,customerLogin,brandingReady:false,active:null,entryMachineId:'nova-01',machineNames:new Map(),
+    fetch,customerLogin,entryUsesNovaOptions:false,brandingReady:false,active:null,entryMachineId:'nova-01',machineNames:new Map(),
     document:{title:''},AbortSignal,
     $:id=>{if(!elements.has(id))elements.set(id,{textContent:'',value:'',addEventListener(){},disabled:id==='startBtn'});return elements.get(id);},
   });
@@ -72,4 +72,12 @@ test('locked cabinet keeps its fixed rate and allows entry',async()=>{
  assert.equal(context.$('pointRate').value,'1000');
  assert.equal(context.$('pointRate').disabled,true);
  assert.equal(context.$('startBtn').disabled,false);
+});
+
+for(const [storeId,machineId] of [['store-jag-one','rising-01'],['store-las-vegas','jackspot-01']])test(storeId+' uses accounts without rate or paid speed options',async()=>{
+ const context=setup(async url=>response(url==='/api/config'?{storeId,storeName:storeId,customerLoginEnabled:true}:[{machineId}]));
+ context.entryMachineId=machineId;context.$('pointRateField').hidden=true;
+ await context.loadBranding();
+ assert.equal(context.brandingReady,true);assert.equal(context.$('startBtn').disabled,false);
+ assert.equal(context.$('pointRateField').hidden,true);assert.equal(context.entryUsesNovaOptions,false);
 });

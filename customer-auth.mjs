@@ -2,8 +2,12 @@ import pointRate from './point-rate.cjs';
 import {randomBytes, scrypt as rawScrypt, timingSafeEqual, createHash} from 'node:crypto';
 import {promisify} from 'node:util';
 const scrypt=promisify(rawScrypt);
-export const enabled=(env=process.env)=>env.VERTEX_STORE_ID==='store-debug'&&env.CUSTOMER_LOGIN_PILOT==='1';
-export const customerMachine=id=>/^nova-(0[1-9]|1[0-2])$/.test(String(id||''));
+export const enabled=(env=process.env)=>['store-debug','store-las-vegas','store-jag-one'].includes(env.VERTEX_STORE_ID)&&env.CUSTOMER_LOGIN_PILOT==='1';
+export const customerMachine=(id,storeId='store-debug')=>({
+ 'store-debug':/^nova-(0[1-9]|1[0-2])$/,
+ 'store-jag-one':/^rising-(0[1-9]|1[0-2])$/,
+ 'store-las-vegas':/^jackspot-0[1-5]$/
+}[storeId]?.test(String(id||''))===true);
 const fail=(statusCode,message)=>Object.assign(new Error(message),{statusCode});
 export function userId(value){
   if(typeof value!=='string'||!/^[-_a-zA-Z0-9]{3,32}$/.test(value))throw fail(400,'ユーザーIDは半角英数字・ハイフン・_の3〜32文字です');
@@ -30,6 +34,7 @@ export function createCustomerAuth({env=process.env,repo}){
     async sync(body,secret){
       check();
       if(!secretMatches(secret,env.CUSTOMER_SYNC_SECRET)||String(env.CUSTOMER_SYNC_SECRET||'').length<32)throw fail(403,'登録権限がありません');
+      if(env.VERTEX_STORE_ID!=='store-debug')throw fail(403,'顧客登録は共通の登録画面から行ってください');
       const id=userId(body.userId);
       if(!['有効','停止'].includes(body.status))throw fail(400,'状態は有効または停止にしてください');
       const existing=await repo.find(id);
@@ -50,14 +55,14 @@ export function createCustomerAuth({env=process.env,repo}){
         if(!await repo.consume(key,limit))throw fail(429,'試行回数が多いため、15分後に再度お試しください');
       }
       const id=userId(body.userId),pass=password(body.password);
-      if(!customerMachine(body.requestedMachineId))throw fail(400,'台選びから遊技台を選択してください');
+      if(!customerMachine(body.requestedMachineId,env.VERTEX_STORE_ID))throw fail(400,'台選びから遊技台を選択してください');
       const account=await repo.find(id);
       const valid=await verifyPassword(pass,account?.password_hash);
       if(!valid||!account?.enabled)throw fail(403,'ユーザーIDまたはパスワードを確認してください');
-      if(body.checkSpeedOnly===true)return {ok:true,superSpeedAllowed:await repo.speedAccess(id)};
+      if(body.checkSpeedOnly===true)return {ok:true,superSpeedAllowed:env.VERTEX_STORE_ID==='store-debug'&&await repo.speedAccess(id)};
       // Reservation is transactional: same user resumes, another user's seat is never taken.
       if(body.superSpeedAllowed!==undefined&&typeof body.superSpeedAllowed!=='boolean')throw fail(400,'超ハイスピードの選択が不正です');
-      return repo.claim({userId:id,machineId:body.requestedMachineId,passwordHash:account.password_hash,superSpeedAllowed:body.superSpeedAllowed===true,pointRate:pointRate.validate(body.pointRate??2000)});
+      return repo.claim({userId:id,machineId:body.requestedMachineId,passwordHash:account.password_hash,superSpeedAllowed:env.VERTEX_STORE_ID==='store-debug'&&body.superSpeedAllowed===true,pointRate:env.VERTEX_STORE_ID==='store-debug'?pointRate.validate(body.pointRate??2000):undefined});
     }
   };
 }

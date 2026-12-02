@@ -90,9 +90,10 @@ try{
     $('slot').contentWindow?.postMessage({type:'vertex-commands-available', machineId:String(active.machineId)}, slotOrigin);
   };
 }catch(error){}
+let entryUsesNovaOptions=false;
 let startPending=false;
 function updateStartAvailability(){
-  $('startBtn').disabled=!brandingReady||startPending||!!active||(customerLogin&&!['2000','1000','500'].includes($('pointRate').value));
+  $('startBtn').disabled=!brandingReady||startPending||!!active||(customerLogin&&entryUsesNovaOptions&&!['2000','1000','500'].includes($('pointRate').value));
 }
 function finishStartAttempt(){startPending=false;updateStartAvailability();}
 $('pointRate').addEventListener('change',updateStartAvailability);
@@ -101,7 +102,8 @@ async function loadBranding(){
     const [configResponse, machinesResponse] = await Promise.all([fetch('/api/config',{signal:AbortSignal.timeout(12000)}), fetch('/api/machines',{signal:AbortSignal.timeout(12000)})]);
     if(!configResponse.ok || !machinesResponse.ok)throw Error('config');
     const config = await configResponse.json();
-    const accountEntry=config.storeId==='store-debug'&&config.customerLoginEnabled===true&&/^nova-(0[1-9]|1[0-2])$/.test(entryMachineId);
+    const accountPattern=({'store-debug':/^nova-(0[1-9]|1[0-2])$/,'store-jag-one':/^rising-(0[1-9]|1[0-2])$/,'store-las-vegas':/^jackspot-0[1-5]$/})[config.storeId];
+    const accountEntry=config.customerLoginEnabled===true&&!!accountPattern?.test(entryMachineId);
     // Entry fields are selected before serving HTML. Never fall back to an issued
     // password form if account configuration is delayed, unavailable or disabled.
     if(customerLogin !== accountEntry)throw Error('entry mode mismatch');
@@ -110,7 +112,8 @@ async function loadBranding(){
     if(config.storeName){ $('storeName').textContent = config.storeName; document.title = `${config.storeName} プレイ入口`; }
     machineNames = new Map(machines.map(machine=>[String(machine.machineId), machine.displayName || machine.machineId]));
     const selected=machines.find(m=>String(m.machineId)===entryMachineId);
-    if(customerLogin&&selected){$('pointRateField').hidden=false;$('pointRate').value=selected.pointRateLocked===true?String(selected.pointRate):'';$('pointRate').disabled=selected.pointRateLocked===true;}
+    entryUsesNovaOptions=config.storeId==='store-debug';
+    if(customerLogin&&entryUsesNovaOptions&&selected){$('pointRateField').hidden=false;$('pointRate').value=selected.pointRateLocked===true?String(selected.pointRate):'';$('pointRate').disabled=selected.pointRateLocked===true;}
     brandingReady=true;finishStartAttempt();
   }catch(error){$('error').textContent='店舗情報を取得できません。ページを再読み込みしてください。';}
   if(entryMachineId){
@@ -156,7 +159,7 @@ async function start(){
     superSpeedAllowed=rights.superSpeedAllowed===true?false:await chooseCustomerSpeed();
   }
   if(superSpeedAllowed===null){finishStartAttempt();$('startBtn').textContent='この台で開始';return;}
-  const res = await fetch('/api/sessions/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password, pointRate:Number($('pointRate').value),requestedMachineId:entryMachineId,...(customerLogin?{userId:$('userId').value.trim(),superSpeedAllowed}: {})}),signal:AbortSignal.timeout(12000)});
+  const res = await fetch('/api/sessions/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password, ...(entryUsesNovaOptions?{pointRate:Number($('pointRate').value)}:{}),requestedMachineId:entryMachineId,...(customerLogin?{userId:$('userId').value.trim(),superSpeedAllowed}: {})}),signal:AbortSignal.timeout(12000)});
   const data = await res.json();
   if(!data.ok){ $('error').textContent = friendlyError(data.error); finishStartAttempt(); $('startBtn').textContent = 'この台で開始'; return; }
   active = data.session;
