@@ -5,6 +5,8 @@ const require=createRequire(import.meta.url),https=require('node:https');
 // This fixture models the legacy tables. V2 RPCs have their own gateway fixture.
 // Do not inherit the production deployment's opt-in switch during build tests.
 process.env.VERTEX_SETTLEMENT_V2='0';
+// This fixture exercises legacy issued-password sessions, regardless of deployment flags.
+process.env.CUSTOMER_LOGIN_PILOT='0';
 const policy=require('../../password-issuance.cjs');
 const machines=new Map(['one','two'].map(id=>[id,{machine_id:id,current_session_id:'',current_player_name:'',reset_serial:0}]));
 const passwords=new Map(),sessions=new Map(),results=[];
